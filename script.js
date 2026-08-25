@@ -1,7 +1,8 @@
+const selectAll = (selector) => Array.from(document.querySelectorAll(selector));
 const yearNode = document.querySelector("#current-year");
 const progressNode = document.querySelector(".scroll-progress");
-const navLinks = Array.from(document.querySelectorAll(".nav-links a"));
-const revealNodes = Array.from(document.querySelectorAll("[data-reveal]"));
+const navLinks = selectAll(".nav-links a");
+const revealNodes = selectAll("[data-reveal]");
 
 if (yearNode) {
   yearNode.textContent = new Date().getFullYear();
@@ -46,12 +47,14 @@ function updateScrollUI() {
     progressNode.style.transform = `scaleX(${Math.min(Math.max(ratio, 0), 1)})`;
   }
 
+  const atBottom = maxScroll - window.scrollY <= 2;
   const offset = window.scrollY + 160;
 
-  linkTargets.forEach(({ link, section }) => {
+  linkTargets.forEach(({ link, section }, index) => {
     const top = section.offsetTop;
     const bottom = top + section.offsetHeight;
-    const isActive = offset >= top && offset < bottom;
+    const isLast = index === linkTargets.length - 1;
+    const isActive = atBottom ? isLast : offset >= top && offset < bottom;
     link.classList.toggle("active", isActive);
   });
 }
