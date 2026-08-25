@@ -60,6 +60,10 @@ const server = http.createServer((request, response) => {
   });
 });
 
-server.listen(port, host, () => {
-  console.log(`Portfolio server running at http://${host}:${port}`);
-});
+if (require.main === module) {
+  server.listen(port, host, () => {
+    console.log(`Portfolio server running at http://${host}:${port}`);
+  });
+}
+
+module.exports = { server, sendFile, mimeTypes };
