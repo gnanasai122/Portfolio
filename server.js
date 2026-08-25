@@ -62,6 +62,11 @@ function sendFile(filePath, request, response) {
 function resolveRequestPath(requestUrl) {
   const url = new URL(requestUrl || "/", `http://${host}:${port}`);
   const pathname = decodeURIComponent(url.pathname);
+
+  if (pathname.includes("\0")) {
+    throw new Error(`Path contains a null byte: ${JSON.stringify(pathname)}`);
+  }
+
   const filePath = path.join(rootDir, path.normalize(pathname));
 
   if (filePath !== rootDir && !filePath.startsWith(rootDir + path.sep)) {
