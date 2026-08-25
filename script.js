@@ -32,7 +32,20 @@ if (!prefersReducedMotion && "IntersectionObserver" in window) {
 const linkTargets = navLinks
   .map((link) => {
     const hash = link.getAttribute("href");
-    const section = hash ? document.querySelector(hash) : null;
+
+    if (!hash || !hash.startsWith("#") || hash.length < 2) {
+      return null;
+    }
+
+    let section = null;
+    try {
+      section = document.querySelector(hash);
+    } catch (error) {
+      // href is not a usable selector (e.g. "#1234"); skip it but keep the rest working.
+      console.warn(`Skipping nav link with unusable target "${hash}"`, error);
+      return null;
+    }
+
     return section ? { link, section } : null;
   })
   .filter(Boolean);
@@ -47,12 +60,21 @@ function updateScrollUI() {
   }
 
   const offset = window.scrollY + 160;
+  const atBottom = maxScroll > 0 && window.scrollY >= maxScroll - 2;
 
-  linkTargets.forEach(({ link, section }) => {
-    const top = section.offsetTop;
-    const bottom = top + section.offsetHeight;
-    const isActive = offset >= top && offset < bottom;
-    link.classList.toggle("active", isActive);
+  let activeIndex = -1;
+  linkTargets.forEach(({ section }, index) => {
+    if (offset >= section.offsetTop) {
+      activeIndex = index;
+    }
+  });
+
+  if (atBottom) {
+    activeIndex = linkTargets.length - 1;
+  }
+
+  linkTargets.forEach(({ link }, index) => {
+    link.classList.toggle("active", index === activeIndex);
   });
 }
 
