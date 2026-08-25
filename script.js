@@ -1,7 +1,8 @@
+const selectAll = (selector) => Array.from(document.querySelectorAll(selector));
 const yearNode = document.querySelector("#current-year");
 const progressNode = document.querySelector(".scroll-progress");
-const navLinks = Array.from(document.querySelectorAll(".nav-links a"));
-const revealNodes = Array.from(document.querySelectorAll("[data-reveal]"));
+const navLinks = selectAll(".nav-links a");
+const revealNodes = selectAll("[data-reveal]");
 
 if (yearNode) {
   yearNode.textContent = new Date().getFullYear();

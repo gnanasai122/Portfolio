@@ -20,13 +20,21 @@ const mimeTypes = {
   ".webp": "image/webp"
 };
 
+function sendPlainText(response, statusCode, message) {
+  response.writeHead(statusCode, {
+    "Content-Type": "text/plain; charset=utf-8"
+  });
+  response.end(message);
+}
+
 function sendFile(filePath, response) {
   fs.readFile(filePath, (error, content) => {
     if (error) {
-      response.writeHead(error.code === "ENOENT" ? 404 : 500, {
-        "Content-Type": "text/plain; charset=utf-8"
-      });
-      response.end(error.code === "ENOENT" ? "Not found" : "Internal server error");
+      sendPlainText(
+        response,
+        error.code === "ENOENT" ? 404 : 500,
+        error.code === "ENOENT" ? "Not found" : "Internal server error"
+      );
       return;
     }
 
@@ -45,8 +53,7 @@ const server = http.createServer((request, response) => {
   const filePath = path.join(rootDir, safePath);
 
   if (!filePath.startsWith(rootDir)) {
-    response.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
-    response.end("Forbidden");
+    sendPlainText(response, 403, "Forbidden");
     return;
   }
 
