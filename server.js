@@ -20,13 +20,33 @@ const mimeTypes = {
   ".webp": "image/webp"
 };
 
-function sendFile(filePath, response) {
+const clientErrorCodes = new Set(["ENOENT", "ENOTDIR", "EISDIR", "ENAMETOOLONG"]);
+
+function sendStatus(response, statusCode, body) {
+  if (response.writableEnded) {
+    return;
+  }
+
+  response.writeHead(statusCode, { "Content-Type": "text/plain; charset=utf-8" });
+  response.end(body);
+}
+
+function sendError(request, response, statusCode, error) {
+  if (statusCode >= 500) {
+    console.error(`500 ${request.method} ${request.url}`, error);
+  }
+
+  sendStatus(response, statusCode, statusCode === 404 ? "Not found" : "Internal server error");
+}
+
+function sendFile(filePath, request, response) {
   fs.readFile(filePath, (error, content) => {
     if (error) {
-      response.writeHead(error.code === "ENOENT" ? 404 : 500, {
-        "Content-Type": "text/plain; charset=utf-8"
-      });
-      response.end(error.code === "ENOENT" ? "Not found" : "Internal server error");
+      sendError(request, response, clientErrorCodes.has(error.code) ? 404 : 500, error);
+      return;
+    }
+
+    if (response.writableEnded) {
       return;
     }
 
@@ -39,25 +59,80 @@ function sendFile(filePath, response) {
   });
 }
 
-const server = http.createServer((request, response) => {
-  const requestPath = request.url === "/" ? "/index.html" : request.url || "/index.html";
-  const safePath = path.normalize(decodeURIComponent(requestPath)).replace(/^(\.\.[/\\])+/, "");
-  const filePath = path.join(rootDir, safePath);
+function resolveRequestPath(requestUrl) {
+  const url = new URL(requestUrl || "/", `http://${host}:${port}`);
+  const pathname = decodeURIComponent(url.pathname);
+  const filePath = path.join(rootDir, path.normalize(pathname));
 
-  if (!filePath.startsWith(rootDir)) {
-    response.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
-    response.end("Forbidden");
+  if (filePath !== rootDir && !filePath.startsWith(rootDir + path.sep)) {
+    return null;
+  }
+
+  return filePath;
+}
+
+const server = http.createServer((request, response) => {
+  response.on("error", (error) => {
+    console.error(`Response stream error for ${request.method} ${request.url}`, error);
+  });
+
+  let filePath;
+  try {
+    filePath = resolveRequestPath(request.url);
+  } catch (error) {
+    // Malformed URL or percent-encoding: reject instead of crashing the process.
+    console.warn(`400 ${request.method} ${request.url}`, error);
+    sendStatus(response, 400, "Bad request");
+    return;
+  }
+
+  if (filePath === null) {
+    sendStatus(response, 403, "Forbidden");
     return;
   }
 
   fs.stat(filePath, (error, stats) => {
-    if (!error && stats.isDirectory()) {
-      sendFile(path.join(filePath, "index.html"), response);
+    if (error) {
+      sendError(request, response, clientErrorCodes.has(error.code) ? 404 : 500, error);
       return;
     }
 
-    sendFile(filePath, response);
+    if (stats.isDirectory()) {
+      sendFile(path.join(filePath, "index.html"), request, response);
+      return;
+    }
+
+    if (!stats.isFile()) {
+      sendError(request, response, 404, new Error(`Not a regular file: ${filePath}`));
+      return;
+    }
+
+    sendFile(filePath, request, response);
   });
+});
+
+server.on("clientError", (error, socket) => {
+  console.error("Client connection error", error);
+
+  if (socket.writable && !socket.destroyed) {
+    socket.end("HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n");
+    return;
+  }
+
+  socket.destroy();
+});
+
+server.on("error", (error) => {
+  if (error.code === "EADDRINUSE") {
+    console.error(`Port ${port} is already in use. Set PORT to a free port and retry.`);
+  } else if (error.code === "EACCES") {
+    console.error(`Not allowed to bind to ${host}:${port}.`);
+  } else {
+    console.error("Server error", error);
+  }
+
+  process.exitCode = 1;
+  server.close();
 });
 
 server.listen(port, host, () => {

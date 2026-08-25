@@ -32,7 +32,20 @@ if (!prefersReducedMotion && "IntersectionObserver" in window) {
 const linkTargets = navLinks
   .map((link) => {
     const hash = link.getAttribute("href");
-    const section = hash ? document.querySelector(hash) : null;
+
+    if (!hash || !hash.startsWith("#") || hash.length < 2) {
+      return null;
+    }
+
+    let section = null;
+    try {
+      section = document.querySelector(hash);
+    } catch (error) {
+      // href is not a usable selector (e.g. "#1234"); skip it but keep the rest working.
+      console.warn(`Skipping nav link with unusable target "${hash}"`, error);
+      return null;
+    }
+
     return section ? { link, section } : null;
   })
   .filter(Boolean);
