@@ -60,12 +60,21 @@ function updateScrollUI() {
   }
 
   const offset = window.scrollY + 160;
+  const atBottom = maxScroll > 0 && window.scrollY >= maxScroll - 2;
 
-  linkTargets.forEach(({ link, section }) => {
-    const top = section.offsetTop;
-    const bottom = top + section.offsetHeight;
-    const isActive = offset >= top && offset < bottom;
-    link.classList.toggle("active", isActive);
+  let activeIndex = -1;
+  linkTargets.forEach(({ section }, index) => {
+    if (offset >= section.offsetTop) {
+      activeIndex = index;
+    }
+  });
+
+  if (atBottom) {
+    activeIndex = linkTargets.length - 1;
+  }
+
+  linkTargets.forEach(({ link }, index) => {
+    link.classList.toggle("active", index === activeIndex);
   });
 }
 

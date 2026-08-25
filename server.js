@@ -22,6 +22,16 @@ const mimeTypes = {
 
 const clientErrorCodes = new Set(["ENOENT", "ENOTDIR", "EISDIR", "ENAMETOOLONG"]);
 
+// Files that live in the repo root but are not part of the published site.
+const privateFiles = new Set(["readme.md", "package.json", "package-lock.json", "server.js"]);
+
+function isPrivatePath(pathname) {
+  return pathname
+    .split(path.sep)
+    .filter(Boolean)
+    .some((segment) => segment.startsWith(".") || privateFiles.has(segment.toLowerCase()));
+}
+
 function sendStatus(response, statusCode, body) {
   if (response.writableEnded) {
     return;
@@ -67,9 +77,14 @@ function resolveRequestPath(requestUrl) {
     throw new Error(`Path contains a null byte: ${JSON.stringify(pathname)}`);
   }
 
-  const filePath = path.join(rootDir, path.normalize(pathname));
+  const normalized = path.normalize(pathname);
+  const filePath = path.join(rootDir, normalized);
 
   if (filePath !== rootDir && !filePath.startsWith(rootDir + path.sep)) {
+    return null;
+  }
+
+  if (isPrivatePath(normalized)) {
     return null;
   }
 
@@ -92,7 +107,8 @@ const server = http.createServer((request, response) => {
   }
 
   if (filePath === null) {
-    sendStatus(response, 403, "Forbidden");
+    // Traversal attempts and non-public files are indistinguishable from missing ones.
+    sendStatus(response, 404, "Not found");
     return;
   }
 
