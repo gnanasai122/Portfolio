@@ -5,6 +5,8 @@
   "description": "Personal portfolio website for Potipireddy Gnana Sai",
   "scripts": {
     "start": "node server.js",
-    "dev": "node server.js"
+    "dev": "node server.js",
+    "test": "node --test tests/",
+    "test:coverage": "node --test --experimental-test-coverage tests/"
   }
 }
