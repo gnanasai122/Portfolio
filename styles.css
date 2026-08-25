@@ -325,7 +325,7 @@ img {
 
 .hero h1 span {
   display: block;
-  background: linear-gradient(135deg, var(--accent), var(--teal));
+  background-image: linear-gradient(135deg, var(--accent), var(--teal));
 }
 
 .gradient-text {
@@ -511,7 +511,7 @@ img {
   font-size: 2.95rem;
   font-family: "Instrument Serif", Georgia, serif;
   line-height: 1;
-  background: linear-gradient(135deg, var(--accent-bright), var(--teal));
+  background-image: linear-gradient(135deg, var(--accent-bright), var(--teal));
 }
 
 .metric-title {
