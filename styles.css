@@ -27,6 +27,35 @@
 
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--header-height) + 1rem);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.skip-link {
+  position: absolute;
+  left: 50%;
+  top: 0.5rem;
+  z-index: 60;
+  transform: translate(-50%, -200%);
+  padding: 0.65rem 1.1rem;
+  border-radius: 999px;
+  background: var(--paper-strong);
+  border: 1px solid var(--paper-edge);
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+
+.skip-link:focus-visible {
+  transform: translate(-50%, 0);
+}
+
+main:focus {
+  outline: none;
 }
 
 body {
@@ -740,7 +769,7 @@ img {
   font-size: 0.92rem;
 }
 
-[data-reveal] {
+.js [data-reveal] {
   opacity: 0;
   transform: translateY(22px);
   transition:
@@ -748,7 +777,7 @@ img {
     transform 650ms ease;
 }
 
-[data-reveal].is-visible {
+.js [data-reveal].is-visible {
   opacity: 1;
   transform: translateY(0);
 }
@@ -777,6 +806,10 @@ img {
 }
 
 @media (max-width: 900px) {
+  :root {
+    --header-height: 132px;
+  }
+
   .nav {
     flex-wrap: wrap;
     justify-content: center;
@@ -858,7 +891,7 @@ img {
     scroll-behavior: auto !important;
   }
 
-  [data-reveal] {
+  .js [data-reveal] {
     opacity: 1;
     transform: none;
   }

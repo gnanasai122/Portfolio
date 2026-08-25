@@ -3,8 +3,11 @@
   "version": "1.0.0",
   "private": true,
   "description": "Personal portfolio website for Potipireddy Gnana Sai",
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "start": "node server.js",
-    "dev": "node server.js"
+    "dev": "node --watch server.js"
   }
 }

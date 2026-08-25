@@ -20,44 +20,115 @@ const mimeTypes = {
   ".webp": "image/webp"
 };
 
-function sendFile(filePath, response) {
-  fs.readFile(filePath, (error, content) => {
-    if (error) {
-      response.writeHead(error.code === "ENOENT" ? 404 : 500, {
-        "Content-Type": "text/plain; charset=utf-8"
-      });
-      response.end(error.code === "ENOENT" ? "Not found" : "Internal server error");
+const securityHeaders = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer-when-downgrade"
+};
+
+function sendText(request, response, statusCode, message, extraHeaders) {
+  response.writeHead(statusCode, {
+    "Content-Type": "text/plain; charset=utf-8",
+    ...securityHeaders,
+    ...extraHeaders
+  });
+  response.end(request.method === "HEAD" ? undefined : message);
+}
+
+function sendFile(filePath, request, response) {
+  fs.stat(filePath, (statError, stats) => {
+    if (statError || !stats.isFile()) {
+      const failed = statError && statError.code !== "ENOENT";
+      sendText(request, response, failed ? 500 : 404, failed ? "Internal server error" : "Not found");
       return;
     }
 
     const extension = path.extname(filePath).toLowerCase();
     response.writeHead(200, {
       "Content-Type": mimeTypes[extension] || "application/octet-stream",
-      "Cache-Control": "no-cache"
+      "Content-Length": stats.size,
+      "Cache-Control": "no-cache",
+      ...securityHeaders
     });
-    response.end(content);
-  });
-}
 
-const server = http.createServer((request, response) => {
-  const requestPath = request.url === "/" ? "/index.html" : request.url || "/index.html";
-  const safePath = path.normalize(decodeURIComponent(requestPath)).replace(/^(\.\.[/\\])+/, "");
-  const filePath = path.join(rootDir, safePath);
-
-  if (!filePath.startsWith(rootDir)) {
-    response.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
-    response.end("Forbidden");
-    return;
-  }
-
-  fs.stat(filePath, (error, stats) => {
-    if (!error && stats.isDirectory()) {
-      sendFile(path.join(filePath, "index.html"), response);
+    if (request.method === "HEAD") {
+      response.end();
       return;
     }
 
-    sendFile(filePath, response);
+    const stream = fs.createReadStream(filePath);
+    stream.on("error", () => response.destroy());
+    stream.pipe(response);
   });
+}
+
+function resolveRequestPath(request) {
+  let pathname;
+  try {
+    pathname = decodeURIComponent(new URL(request.url, `http://${host}`).pathname);
+  } catch {
+    return { error: 400 };
+  }
+
+  const normalized = path.normalize(pathname);
+  const filePath = path.join(rootDir, normalized);
+  const relative = path.relative(rootDir, filePath);
+
+  if (relative.startsWith("..") || path.isAbsolute(relative)) {
+    return { error: 403 };
+  }
+
+  if (relative.split(path.sep).some((segment) => segment.startsWith("."))) {
+    return { error: 403 };
+  }
+
+  return { filePath, isDirectoryRequest: normalized.endsWith(path.sep) || normalized === path.sep };
+}
+
+const server = http.createServer((request, response) => {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    sendText(request, response, 405, "Method not allowed", { Allow: "GET, HEAD" });
+    return;
+  }
+
+  const resolved = resolveRequestPath(request);
+
+  if (resolved.error === 400) {
+    sendText(request, response, 400, "Bad request");
+    return;
+  }
+
+  if (resolved.error === 403) {
+    sendText(request, response, 403, "Forbidden");
+    return;
+  }
+
+  if (resolved.isDirectoryRequest) {
+    sendFile(path.join(resolved.filePath, "index.html"), request, response);
+    return;
+  }
+
+  fs.stat(resolved.filePath, (error, stats) => {
+    if (!error && stats.isDirectory()) {
+      const location = new URL(request.url, `http://${host}`);
+      response.writeHead(301, {
+        Location: `${location.pathname}/${location.search}`,
+        ...securityHeaders
+      });
+      response.end();
+      return;
+    }
+
+    sendFile(resolved.filePath, request, response);
+  });
+});
+
+server.on("error", (error) => {
+  if (error.code === "EADDRINUSE") {
+    console.error(`Port ${port} is already in use. Set PORT to use a different one.`);
+    process.exit(1);
+  }
+
+  throw error;
 });
 
 server.listen(port, host, () => {
